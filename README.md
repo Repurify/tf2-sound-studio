@@ -11,6 +11,7 @@ Written in Rust with [egui](https://github.com/emilk/egui). One self-contained `
 no injection, no custom folder.
 
 **Website:** <https://repurify.github.io/tf2-sound-studio/> — screenshots, FAQ and download links.
+
 Guides: [mute the cart sound](https://repurify.github.io/tf2-sound-studio/mute-cart-sound.html) · [sv_pure bypass explained](https://repurify.github.io/tf2-sound-studio/sv-pure-bypass.html).
 
 [![release](https://img.shields.io/github/v/release/Repurify/tf2-sound-studio)](https://github.com/Repurify/tf2-sound-studio/releases)
