@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to mute the looping cart sound in TF2 — payload cart fix</title>
+<meta name="description" content="Mute the looping TF2 payload cart sound for good. The rolling audio is seven files, not one: cart_rolling plus _start, _stop and _back_grind1-4. Silence all of them on sv_pure 1 casual servers with no custom folder.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="canonical" href="https://repurify.github.io/tf2-sound-studio/mute-cart-sound.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to mute the looping cart sound in TF2">
+<meta property="og:description" content="The payload cart loop is seven wave files. Silence all of them, on casual servers, without a custom folder.">
+<meta property="og:url" content="https://repurify.github.io/tf2-sound-studio/mute-cart-sound.html">
+<meta property="og:image" content="https://repurify.github.io/tf2-sound-studio/screenshot.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "How to mute the looping payload cart sound in Team Fortress 2",
+  "description": "Silence every wave behind the TF2 payload cart rolling sound, on sv_pure 1 casual servers.",
+  "totalTime": "PT2M",
+  "tool": [{"@type": "HowToTool", "name": "TF2 Sound Studio"}],
+  "step": [
+    {"@type": "HowToStep", "name": "Close Team Fortress 2", "text": "The VPK archives are locked while tf_win64.exe runs, so quit the game first."},
+    {"@type": "HowToStep", "name": "Search cart_rolling", "text": "Open TF2 Sound Studio and type cart_rolling in the search box. Seven files match: cart_rolling.wav, cart_rolling_start.wav, cart_rolling_stop.wav and cart_rolling_back_grind1 through 4."},
+    {"@type": "HowToStep", "name": "Silence the whole set", "text": "Press Select visible, then Silence selected. Muting only the loop leaves an audible burst at the moments the cart starts and stops."},
+    {"@type": "HowToStep", "name": "Clear the sound cache and relaunch", "text": "Open the game. If the old audio is still there, quit TF2, press Clear sound cache in the app and start the game again."}
+  ]
+}
+</script>
+<style>
+  :root{--bg:#0f1115;--panel:#171a1f;--line:#262b33;--fg:#e6e9ef;--muted:#9aa3b2;--accent:#79a7ff}
+  *{box-sizing:border-box}
+  html{background:var(--bg);color-scheme:dark}
+  body{margin:0;font:16px/1.65 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--fg)}
+  a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+  .wrap{max-width:780px;margin:0 auto;padding:56px 24px 72px}
+  h1{font-size:2rem;line-height:1.2;margin:0 0 14px;letter-spacing:-.02em}
+  h2{font-size:1.25rem;margin:36px 0 10px}
+  p.lead{color:var(--muted);font-size:1.08rem}
+  code{background:#11151b;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.9em}
+  ol{padding-left:22px}ol li{margin:10px 0}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.95rem}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  .cta{display:inline-block;margin:24px 0 8px;padding:12px 20px;border-radius:8px;background:var(--accent);color:#0b0f18;font-weight:600}
+  footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p><a href="./">← TF2 Sound Studio</a></p>
+<h1>How to mute the looping cart sound in TF2</h1>
+<p class="lead">The payload cart does not have one rolling sound. It has seven, and muting only the loop is why people still hear a burst when the cart starts or stops.</p>
+
+<h2>The seven files behind the noise</h2>
+<table>
+  <tr><th>Event</th><th>Wave file</th></tr>
+  <tr><td>Starts moving</td><td><code>items/cart_rolling_start.wav</code></td></tr>
+  <tr><td>Rolling loop</td><td><code>items/cart_rolling.wav</code></td></tr>
+  <tr><td>Stops</td><td><code>items/cart_rolling_stop.wav</code></td></tr>
+  <tr><td>Rolling backwards</td><td><code>items/cart_rolling_back_grind1..4.wav</code></td></tr>
+</table>
+<p>That mapping comes from the game's own soundscript entry, not guesswork: <code>Cart.Roll</code>, <code>Cart.RollStart</code>, <code>Cart.RollStop</code> and <code>Cart.Grind</code> each point at those waves.</p>
+
+<h2>Steps</h2>
+<ol>
+  <li><strong>Quit Team Fortress 2.</strong> The VPK archives are locked while <code>tf_win64.exe</code> runs.</li>
+  <li><strong>Search <code>cart_rolling</code></strong> in TF2 Sound Studio. All seven rows appear.</li>
+  <li><strong>Select visible, then Silence selected.</strong> Each file's sample data is zeroed in place; the header and byte length stay identical.</li>
+  <li><strong>Start the game.</strong> If you still hear the old loop, quit, press <em>Clear sound cache</em>, then relaunch — TF2 resolves wave names through <code>.sound.cache</code> files, and a stale one keeps serving the old audio.</li>
+</ol>
+
+<p><a class="cta" href="https://github.com/Repurify/tf2-sound-studio/releases/latest">Download TF2 Sound Studio</a></p>
+
+<h2>Why not just delete a file or use tf/custom?</h2>
+<p>Casual servers run <code>sv_pure 1</code>: loose files in <code>tf/custom</code> are rejected, and the server sends its own precache table that pins the literal path <code>)items/cart_rolling.wav</code> (visible in <code>tf/console.log</code>). The only thing that survives is the byte content behind that path, which is exactly what this tool rewrites.</p>
+<p>If you would rather remove every ambient soundscape at once instead of the cart specifically, an empty <code>scripts/soundscapes_manifest.txt</code> in <code>tf/custom</code> is the mastercomfig approach — coarser, and it does not touch the cart loop.</p>
+
+<footer>
+  <p>Unofficial community tool, not affiliated with Valve. <a href="./sv-pure-bypass.html">SV Pure bypass explained</a> · <a href="https://github.com/Repurify/tf2-sound-studio">GitHub</a></p>
+</footer>
+</div>
+</body>
+</html>

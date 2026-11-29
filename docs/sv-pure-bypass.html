@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TF2 sv_pure bypass for sound mods — what actually works</title>
+<meta name="description" content="Why tf/custom sound mods are ignored on sv_pure 1 casual servers, and the three routes that still change what you hear: script overrides, gameinfo singleplayer_only, and editing the wave bytes inside the VPK.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="canonical" href="https://repurify.github.io/tf2-sound-studio/sv-pure-bypass.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="article">
+<meta property="og:title" content="TF2 sv_pure bypass for sound mods — what actually works">
+<meta property="og:description" content="Three routes that survive sv_pure 1, compared: custom folder, script override, and in-place VPK edits.">
+<meta property="og:url" content="https://repurify.github.io/tf2-sound-studio/sv-pure-bypass.html">
+<meta property="og:image" content="https://repurify.github.io/tf2-sound-studio/screenshot.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why do my tf/custom sound mods stop working on casual servers?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Casual runs sv_pure 1. The client sends hashes or the server rejects loose files, and for sounds the server also precaches its own wave paths, so a custom override is either not loaded or not the file being requested. The wave path comes from the server, not from your soundscript."}
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a real sv_pure bypass for TF2 sound mods?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Not in the sense of disabling the check. What works is changing the data the client loads at the path the server already pins. Editing the wave bytes inside tf2_sound_misc_0NN.vpk keeps the file length and header valid, so the check has nothing to reject. Scripts under scripts/ are also read from disk on casual, which is how soundscript swaps survive, but a precached wave path still wins."}
+    },
+    {
+      "@type": "Question",
+      "name": "Does editing the VPK get you VAC banned?",
+      "acceptedAnswer": {"@type": "Answer", "text": "VAC looks for injected code and known cheat signatures; it does not hash or scan sound assets. Audio edits are the same class as a hit-sound pack. Valve treats modified client files as at your own risk, and Steam verify integrity restores the archive."}
+    }
+  ]
+}
+</script>
+<style>
+  :root{--bg:#0f1115;--panel:#171a1f;--line:#262b33;--fg:#e6e9ef;--muted:#9aa3b2;--accent:#79a7ff;--warn:#c8ab6e}
+  *{box-sizing:border-box}
+  html{background:var(--bg);color-scheme:dark}
+  body{margin:0;font:16px/1.65 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--fg)}
+  a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+  .wrap{max-width:780px;margin:0 auto;padding:56px 24px 72px}
+  h1{font-size:2rem;line-height:1.2;margin:0 0 14px;letter-spacing:-.02em}
+  h2{font-size:1.25rem;margin:36px 0 10px}
+  p.lead{color:var(--muted);font-size:1.08rem}
+  code{background:#11151b;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.9em}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.93rem}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .note{border-left:3px solid var(--warn);padding-left:14px;color:var(--muted);margin:20px 0}
+  .cta{display:inline-block;margin:20px 0 8px;padding:12px 20px;border-radius:8px;background:var(--accent);color:#0b0f18;font-weight:600}
+  footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p><a href="./">← TF2 Sound Studio</a></p>
+<h1>TF2 sv_pure bypass for sound mods</h1>
+<p class="lead">Searching for a "complete sv_pure bypass" usually means one thing: you installed a sound mod in <code>tf/custom</code>, joined a casual server, and heard the stock sound anyway. Here is what is actually happening and what works.</p>
+
+<h2>What sv_pure 1 does</h2>
+<p>The server tells your client which files are trusted. Files it does not trust are refused, and for sounds the server also precaches the literal wave path — you can see it in <code>tf/console.log</code> as <code>)items/cart_rolling.wav</code>. A soundscript in <code>tf/custom</code> can rename entries all day; the client still asks for the path the server pinned.</p>
+
+<h2>The three routes, compared</h2>
+<table>
+  <tr><th>Route</th><th>How it works</th><th>Limits</th></tr>
+  <tr>
+    <td><code>tf/custom</code> loose files</td>
+    <td>Simplest mod install, delete a folder to undo</td>
+    <td>Ignored on <code>sv_pure 1</code>; wipe the game cache or it never reloads</td>
+  </tr>
+  <tr>
+    <td><code>gameinfo.txt</code> → <code>singleplayer_only</code></td>
+    <td>Makes the client preload custom assets past pure; also enables <code>$ignorez</code> materials</td>
+    <td>Edits a shipped config, affects everything, not just audio</td>
+  </tr>
+  <tr>
+    <td>In-place VPK wave edit</td>
+    <td>Rewrites PCM samples or the MP3 <code>global_gain</code> at the same offset and length, so the entry the server asks for is valid but silent or quieter</td>
+    <td>Redone after Steam verify or a VPK update; replacement cannot change length</td>
+  </tr>
+</table>
+
+<p>TF2 Sound Studio implements the third route, because it survives <code>sv_pure 1</code> without touching <code>gameinfo.txt</code> and without a preloader.</p>
+<p><a class="cta" href="https://github.com/Repurify/tf2-sound-studio/releases/latest">Download TF2 Sound Studio</a></p>
+
+<h2>What people mean by "bypass"</h2>
+<p>There is no switch that disables pure. What changes is where the data lives:</p>
+<ul>
+  <li><strong>Loose file</strong> → the server can tell it is not the file it expected.</li>
+  <li><strong>Edited archive entry</strong> → same path, same length, same header. The client loads it, the server never sees a difference, and only the samples differ.</li>
+</ul>
+
+<div class="note">This is an audio asset edit. It does not read game memory, hook functions or change packets, and other players hear and see the same game. Muting ambience or the cart is quality of life; boosting enemy cues like spy decloak is where the fairness argument starts, and that is a judgement call, not a technical one.</div>
+
+<h2>Related</h2>
+<ul>
+  <li><a href="mute-cart-sound.html">How to mute the looping cart sound</a> — the seven files behind it.</li>
+  <li><a href="./">TF2 Sound Studio</a> — mute, amplify or replace 15,958 sound entries.</li>
+</ul>
+
+<footer>
+  <p>Unofficial community tool, not affiliated with Valve. Team Fortress 2 is a trademark of Valve Corporation.</p>
+</footer>
+</div>
+</body>
+</html>
