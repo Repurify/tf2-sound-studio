@@ -1,19 +1,50 @@
 # TF2 Sound Studio
 
-A small desktop tool for editing Team Fortress 2 sound waves: **mute**, **amplify** and **replace**
-any of the ~16,000 `.wav`/`.mp3` entries in `tf2_sound_misc` and `tf2_sound_vo_english`.
+Mute, amplify or replace any Team Fortress 2 sound, in place, on `sv_pure 1` casual servers.
 
-Written in Rust with [egui](https://github.com/emilk/egui). Single self-contained executable.
+That looping payload cart sound? Mute it. The Vaccinator / Kritzkrieg charge that is louder than
+your own thoughts? Drop it to 0.5x. Announcer spam, MvM voice lines, footsteps, weapon sounds — all
+15,958 `.wav` and `.mp3` entries from `tf2_sound_misc` and `tf2_sound_vo_english` are listed in one
+window and editable in two clicks.
+
+Written in Rust with [egui](https://github.com/emilk/egui). One self-contained `.exe`, no installer,
+no injection, no custom folder.
+
+[![release](https://img.shields.io/github/v/release/Repurify/tf2-sound-studio)](https://github.com/Repurify/tf2-sound-studio/releases)
+[![license](https://img.shields.io/github/license/Repurify/tf2-sound-studio)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](https://github.com/Repurify/tf2-sound-studio/releases)
 
 ![TF2 Sound Studio](docs/screenshot.png)
 
-## Why edit the VPK instead of a custom folder
+## Sounds people actually come here to fix
 
-`sv_pure` servers ignore `tf/custom` soundscripts and loose `.wav` overrides, and the server's own
-precache table fixes the wave path per sound (visible in `console.log` as `)items/cart_rolling.wav`).
-The only thing that survives is the byte content behind that exact path. This tool rewrites the
-VPK entry **in place, keeping the original length**, so the archive tree stays valid and the file
-is served as-is.
+- **The looping cart sound.** `items/cart_rolling.wav` and its `_start`, `_stop` and
+  `_back_grind1-4` siblings. Silence all seven and the payload cart goes quiet — mute only the loop
+  and you still hear a burst at each end, which is why searching `cart_rolling` and silencing the
+  whole set is the normal way to do it.
+- **Deafening Medic charge sounds.** `weapons/vaccinator_charge_tier_01..04`, `vaccinator_heal`,
+  `vaccinator_toggle`, `medigun_charged`, `weapon_crit_charged_on` / `_off`. Pull them to 0.5x
+  instead of losing the cue entirely.
+- **Announcer and MvM voice lines**, hundreds of `.mp3` entries under `vo/`.
+- **Weapon, footstep and ambient noise**, anywhere under `sound/weapons`, `sound/player/footsteps`
+  and `sound/ambient`.
+- **Your own hitsound or kill sound**, replaced with a `.wav` you actually want.
+
+## sv_pure bypass? No — it never trips the check
+
+`sv_pure 1` rejects loose files from `tf/custom`, and the server's precache table pins the exact wave
+path (`)items/cart_rolling.wav` in `console.log`). The only thing that survives is the byte content
+behind that path. This tool rewrites the VPK entry **in place, keeping the original length**, so the
+archive tree stays valid, the header still parses and the file is served exactly as before — only
+the samples differ. No preloader, no `gameinfo.txt` edit, no DLL.
+
+That is also why there is nothing to bypass: an empty `scripts/soundscapes_manifest.txt` in
+`tf/custom` is what mastercomfig ships for "No Soundscapes", and this tool simply edits the waves
+themselves instead of the script that points at them.
+
+If you searched for a **complete sv_pure bypass for TF2 sound mods**: this is the result people mean.
+Your muted cart, quieter Kritzkrieg or replaced hitsound applies on Valve casual servers, with no
+preloader and nothing to re-apply after every patch beyond the edit itself.
 
 ## Features
 
@@ -90,6 +121,32 @@ build still succeeds with a warning.
 - Every write is read back and compared; a failed write is counted as a failure, not "ok".
 - Corrupt VPK directories, damaged backup files and unreadable replacement WAVs are reported in
   the log instead of crashing.
+
+## FAQ
+
+**How do I mute the cart rolling sound?** Search `cart_rolling`, `Select visible`, `Silence selected`.
+Silence `_start`, `_stop` and `_back_grind1-4` too, or the seams stay audible.
+
+**How do I lower the Vaccinator or Kritzkrieg sound without losing it?** Search `vaccinator` or
+`medigun_charged`, set 0.5x, `Apply gain`. Edits always start from the stored original, so 0.5x
+applied twice is still 0.5x, never 0.25x.
+
+**Why doesn't a `tf/custom` sound mod work on casual?** `sv_pure 1` ignores loose overrides and the
+server precaches its own paths. Editing the VPK entry is the only client-side route that survives.
+
+**Is it bannable or VAC detectable?** VAC checks code signatures and injection, not audio data.
+This is the same class as a hit-sound pack or mastercomfig: no injection, no packet changes, no
+entity reads, and only you hear the result. Valve treats modified client files as at-your-own-risk;
+`Verify integrity` restores everything.
+
+**Do the edits survive a game update?** No. Steam verify or a VPK update puts the original waves back;
+`Restore all` and a backup in `<tf>\sound_studio_backup.bin` cover the other direction.
+
+**A sound still plays after I silenced it.** That is the sound cache, not the edit. Close TF2 and
+press `Clear sound cache`.
+
+**Can I give it to a friend?** Yes — they run it on their own install. It is not a mod pack and the
+edited audio is never uploaded anywhere.
 
 ## Issues and feature requests
 
