@@ -3,7 +3,7 @@
 Mute, amplify or replace any Team Fortress 2 sound, in place, on `sv_pure 1` casual servers.
 
 That looping payload cart sound? Mute it. The Vaccinator / Kritzkrieg charge that is louder than
-your own thoughts? Drop it to 0.5x. Announcer spam, MvM voice lines, footsteps, weapon sounds — all
+your own thoughts? Drop it to 0.5x. Announcer spam, MvM voice lines, footsteps, weapon sounds, all
 15,958 `.wav` and `.mp3` entries from `tf2_sound_misc` and `tf2_sound_vo_english` are listed in one
 window and editable in two clicks.
 
