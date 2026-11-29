@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TF2 Sound Studio — mute, amplify and replace Team Fortress 2 sounds</title>
+<meta name="description" content="TF2 Sound Studio mutes, amplifies or replaces any Team Fortress 2 sound in place: the looping payload cart, Vaccinator and Kritzkrieg charge, announcer lines and footsteps. Works on sv_pure 1 casual servers, no custom folder, no injection. Free, open source, Windows.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="canonical" href="https://repurify.github.io/tf2-sound-studio/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#171a1f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TF2 Sound Studio">
+<meta property="og:title" content="TF2 Sound Studio — mute, amplify and replace Team Fortress 2 sounds">
+<meta property="og:description" content="Mute the looping cart, lower the Vaccinator and Kritzkrieg charge, replace any of 15,958 TF2 sound entries. Works on sv_pure 1 servers. Windows, free, open source.">
+<meta property="og:url" content="https://repurify.github.io/tf2-sound-studio/">
+<meta property="og:image" content="https://repurify.github.io/tf2-sound-studio/screenshot.png">
+<meta property="og:image:width" content="1456">
+<meta property="og:image:height" content="925">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TF2 Sound Studio — mute, amplify and replace Team Fortress 2 sounds">
+<meta name="twitter:description" content="Mute the looping cart, lower the Vaccinator charge, replace any TF2 sound. Works on sv_pure 1 casual servers.">
+<meta name="twitter:image" content="https://repurify.github.io/tf2-sound-studio/screenshot.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "TF2 Sound Studio",
+      "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Game modification tool",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.7",
+      "description": "Desktop tool that mutes, amplifies or replaces any Team Fortress 2 sound by editing the wave data inside the game's VPK archives in place. Works on sv_pure 1 casual servers.",
+      "url": "https://repurify.github.io/tf2-sound-studio/",
+      "image": "https://repurify.github.io/tf2-sound-studio/screenshot.png",
+      "downloadUrl": "https://github.com/Repurify/tf2-sound-studio/releases/latest",
+      "codeRepository": "https://github.com/Repurify/tf2-sound-studio",
+      "license": "https://github.com/Repurify/tf2-sound-studio/blob/main/LICENSE",
+      "programmingLanguage": "Rust",
+      "fileSize": "4.7MB",
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"},
+      "isAccessibleForFree": true
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do I mute the looping cart sound in TF2?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Open TF2 Sound Studio, search cart_rolling, select every result and press Silence selected. That covers cart_rolling.wav plus the _start, _stop and _back_grind1-4 variants; muting only the loop leaves an audible burst at each seam."}
+        },
+        {
+          "@type": "Question",
+          "name": "Does this work on sv_pure 1 casual servers?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes. tf/custom overrides are rejected on sv_pure 1 and the server precaches its own sound paths, so the tool rewrites the wave bytes inside the VPK entry at the same offset and length. No preloader, no gameinfo edit, no DLL."}
+        },
+        {
+          "@type": "Question",
+          "name": "Is TF2 Sound Studio bannable or VAC detectable?",
+          "acceptedAnswer": {"@type": "Answer", "text": "It changes audio data only: no injection, no entity reads and no server-visible difference. VAC checks code signatures and injection rather than sound assets, so this is the same class as a hit-sound pack or mastercomfig. Valve treats modified client files as at your own risk, and Steam verify integrity restores the original waves."}
+        },
+        {
+          "@type": "Question",
+          "name": "Can I lower a sound instead of muting it?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes. Amplify supports 0.1x to 4.0x with a live dB readout, so the Vaccinator or Kritzkrieg charge can drop to 0.5x (-6 dB) while staying recognisable. Edits always start from the stored original, so applying 0.5x twice does not stack."}
+        },
+        {
+          "@type": "Question",
+          "name": "Why does a silenced sound still play?",
+          "acceptedAnswer": {"@type": "Answer", "text": "That is the game's sound cache. TF2 resolves wave names through *.sound.cache files, and a cache older than the edit keeps serving the old audio. Close TF2, press Clear sound cache in the app, then relaunch; the caches rebuild on startup."}
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "TF2 Sound Studio", "item": "https://repurify.github.io/tf2-sound-studio/"}
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a1f; --line:#262b33; --fg:#e6e9ef; --muted:#9aa3b2;
+    --accent:#79a7ff; --accent-dim:#4d7fd6; --warn:#c8ab6e;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg); color-scheme:dark}
+  body{margin:0; font:16px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif; color:var(--fg)}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:960px; margin:0 auto; padding:56px 24px 72px}
+  header h1{font-size:2.4rem; line-height:1.15; margin:0 0 12px; letter-spacing:-0.02em}
+  header p.lead{font-size:1.12rem; color:var(--muted); max-width:62ch; margin:0 0 26px}
+  .cta{display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px}
+  .btn{display:inline-block; padding:12px 20px; border-radius:8px; border:1px solid var(--line);
+       background:var(--panel); color:var(--fg); font-weight:600}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#0b0f18}
+  .btn:hover{text-decoration:none; filter:brightness(1.08)}
+  .meta{color:var(--muted); font-size:.9rem}
+  img.shot{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px; margin:36px 0 8px}
+  h2{font-size:1.35rem; margin:44px 0 12px}
+  ul.uses{padding-left:20px; margin:0}
+  ul.uses li{margin:8px 0}
+  code{background:#11151b; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:.9em}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-top:8px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px}
+  .card h3{margin:0 0 6px; font-size:1rem}
+  .card p{margin:0; color:var(--muted); font-size:.94rem}
+  details{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:10px 0}
+  summary{cursor:pointer; font-weight:600}
+  summary::marker{color:var(--accent-dim)}
+  details p{color:var(--muted); margin:10px 0 0}
+  .note{border-left:3px solid var(--warn); padding-left:14px; color:var(--muted); margin:18px 0}
+  footer{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem}
+  @media (max-width:560px){header h1{font-size:1.9rem} .wrap{padding-top:36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>TF2 Sound Studio</h1>
+  <p class="lead">Mute, amplify or replace any Team Fortress 2 sound — in place, on <code>sv_pure 1</code> casual servers.
+  That looping payload cart driving you insane? Mute it. Vaccinator or Kritzkrieg charge too loud? Drop it to 0.5x.
+  All 15,958 sound entries from the game's own archives, editable in one window.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Repurify/tf2-sound-studio/releases/latest">Download for Windows</a>
+    <a class="btn" href="https://github.com/Repurify/tf2-sound-studio">Source on GitHub</a>
+    <a class="btn" href="https://github.com/Repurify/tf2-sound-studio/issues">Report a bug</a>
+  </div>
+  <p class="meta">4.7 MB single executable · Rust + egui · MIT licence · v1.0.7</p>
+</header>
+
+<img class="shot" src="screenshot.png" width="1456" height="925"
+     alt="TF2 Sound Studio window listing Team Fortress 2 sound files with the Actions panel for amplify, silence, replace and restore">
+
+<h2>What people use it for</h2>
+<ul class="uses">
+  <li><strong>The looping cart sound.</strong> <code>items/cart_rolling.wav</code> plus its <code>_start</code>, <code>_stop</code> and <code>_back_grind1-4</code> siblings — silence all seven and the payload goes quiet.</li>
+  <li><strong>Deafening Medic charge sounds.</strong> <code>weapons/vaccinator_charge_tier_01..04</code>, <code>vaccinator_heal</code>, <code>medigun_charged</code>, <code>weapon_crit_charged_on/off</code> — 0.5x keeps the cue without the ear damage.</li>
+  <li><strong>Announcer and MvM voice lines</strong> under <code>vo/</code>.</li>
+  <li><strong>Footsteps, weapon and ambient noise</strong> anywhere under <code>sound/</code>.</li>
+  <li><strong>Your own hitsound or kill sound</strong>, replaced with a <code>.wav</code> you actually want.</li>
+</ul>
+
+<h2>How it works</h2>
+<div class="grid">
+  <div class="card"><h3>Edits the wave, not the script</h3><p>WAV sample bytes and the MP3 <code>global_gain</code> field are rewritten inside the VPK entry, at the same offset and the same length.</p></div>
+  <div class="card"><h3>Survives sv_pure 1</h3><p>The server asks for a path and gets valid bytes back. No <code>tf/custom</code>, no preloader, no <code>gameinfo.txt</code> edit, no DLL.</p></div>
+  <div class="card"><h3>Reversible</h3><p>Every original is backed up before a write. Restore selected, restore all, or Steam verify integrity puts the archive back.</p></div>
+</div>
+
+<div class="note">Only you hear the change. Nothing is uploaded, no server packets differ, and other players see and hear exactly the same game.</div>
+
+<h2>Questions</h2>
+<details open>
+  <summary>How do I mute the looping cart sound in TF2?</summary>
+  <p>Search <code>cart_rolling</code>, select every result and press Silence selected. That covers the loop plus <code>_start</code>, <code>_stop</code> and <code>_back_grind1-4</code>; muting only the loop leaves a burst at each seam.</p>
+</details>
+<details>
+  <summary>Does it really work on sv_pure 1 casual servers?</summary>
+  <p>Yes. <code>tf/custom</code> overrides are rejected there and the server precaches its own paths, so the tool rewrites the bytes behind that exact path. Nothing for pure to reject.</p>
+</details>
+<details>
+  <summary>Is it bannable or VAC detectable?</summary>
+  <p>It edits audio data only — no injection, no entity reads, no server-visible difference. VAC checks code signatures, not sound assets, so this sits in the same class as a hit-sound pack or mastercomfig. Valve treats modified client files as at your own risk.</p>
+</details>
+<details>
+  <summary>Can I lower a sound instead of muting it?</summary>
+  <p>Yes — 0.1x to 4.0x with a live dB readout. 0.5x is −6 dB. Edits always start from the stored original, so applying 0.5x twice stays 0.5x.</p>
+</details>
+<details>
+  <summary>A sound still plays after I silenced it. Why?</summary>
+  <p>The game's sound cache. Close TF2, press Clear sound cache in the app, relaunch. The caches rebuild on startup and the edit takes effect.</p>
+</details>
+
+<footer>
+  <p>TF2 Sound Studio is an unofficial community tool. Not affiliated with Valve. Team Fortress 2 is a trademark of Valve Corporation.</p>
+  <p><a href="https://github.com/Repurify/tf2-sound-studio">GitHub repository</a> · <a href="https://github.com/Repurify/tf2-sound-studio/releases">Releases</a> · <a href="https://github.com/Repurify/tf2-sound-studio/blob/main/README.md">Documentation</a></p>
+</footer>
+</div>
+</body>
+</html>
