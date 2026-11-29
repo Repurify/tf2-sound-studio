@@ -10,6 +10,8 @@ window and editable in two clicks.
 Written in Rust with [egui](https://github.com/emilk/egui). One self-contained `.exe`, no installer,
 no injection, no custom folder.
 
+**Website:** <https://repurify.github.io/tf2-sound-studio/> — screenshots, FAQ and download links.
+
 [![release](https://img.shields.io/github/v/release/Repurify/tf2-sound-studio)](https://github.com/Repurify/tf2-sound-studio/releases)
 [![license](https://img.shields.io/github/license/Repurify/tf2-sound-studio)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](https://github.com/Repurify/tf2-sound-studio/releases)
