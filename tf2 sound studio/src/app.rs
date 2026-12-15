@@ -35,6 +35,15 @@ enum Op {
     Replace(Vec<u8>),
 }
 
+struct Meter {
+    rms: Option<f32>,
+    peak: Option<f32>,
+    orig: Option<f32>,
+    count: usize,
+    silent: bool,
+    note: Option<String>,
+}
+
 struct Job {
     label: String,
     targets: Vec<vpk::Entry>,
@@ -63,6 +72,9 @@ pub struct App {
     log: Vec<String>,
     writable: bool,
     load_error: Option<String>,
+    meter: Option<Meter>,
+    meter_sig: u64,
+    gen: u64,
 }
 
 impl App {
@@ -88,6 +100,9 @@ impl App {
             log: Vec::new(),
             writable: false,
             load_error: None,
+            meter: None,
+            meter_sig: 0,
+            gen: 0,
         };
         if let Some(dir) = detected {
             app.load(dir);
@@ -300,6 +315,7 @@ impl App {
                 job.label, job.ok, job.fail, job.skipped
             ));
             self.job = None;
+            self.gen += 1;
             self.refilter();
         }
     }
@@ -323,6 +339,7 @@ impl App {
             }
         }
         let _ = store::save(&dir, &self.backup);
+        self.gen += 1;
         self.push(format!("restored {} files, {} failed", ok, fail));
         self.gain = 1.0;
         self.refilter();
@@ -391,6 +408,59 @@ impl App {
         });
     }
 
+    fn meter_widget(&self, ui: &mut egui::Ui) {
+        let Some(m) = &self.meter else { return };
+        ui.add_space(6.0);
+        let width = ui.available_width().min(190.0);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 10.0), egui::Sense::hover());
+        let p = ui.painter();
+        p.rect_filled(rect, egui::Rounding::same(4.0), egui::Color32::from_rgb(30, 34, 42));
+        if let Some(rms) = m.rms.filter(|v| v.is_finite()) {
+            let frac = ((rms + 60.0) / 60.0).clamp(0.0, 1.0);
+            let fill = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * frac, rect.height()));
+            p.rect_filled(fill, egui::Rounding::same(4.0), egui::Color32::from_rgb(121, 167, 255));
+            if let Some(pk) = m.peak.filter(|v| v.is_finite()) {
+                let pf = ((pk + 60.0) / 60.0).clamp(0.0, 1.0);
+                let x = rect.min.x + rect.width() * pf;
+                p.line_segment(
+                    [egui::pos2(x, rect.min.y - 3.0), egui::pos2(x, rect.max.y + 3.0)],
+                    egui::Stroke::new(1.5, egui::Color32::from_rgb(200, 171, 110)),
+                );
+            }
+        }
+        let label = if m.silent {
+            "muted".to_string()
+        } else if m.count == 1 {
+            match (m.rms, m.peak) {
+                (Some(rms), Some(pk)) if rms.is_finite() && pk.is_finite() => {
+                    let mut s = format!("RMS {:.1} dBFS · peak {:.1}", rms, pk);
+                    if let Some(o) = m.orig.filter(|v| v.is_finite()) {
+                        if (o - rms).abs() > 0.3 {
+                            s.push_str(&format!("  (was {:.1})", o));
+                        }
+                    }
+                    s
+                }
+                _ => m.note.clone().unwrap_or_default(),
+            }
+        } else {
+            match m.rms {
+                Some(rms) if rms.is_finite() => {
+                    format!("avg RMS {:.1} dBFS · {} selected", rms, m.count)
+                }
+                _ => m.note.clone().unwrap_or_default(),
+            }
+        };
+        ui.label(egui::RichText::new(label).weak().small());
+        if m.count > 1 {
+            if let Some(n) = &m.note {
+                if m.rms.is_some() {
+                    ui.label(egui::RichText::new(n.clone()).weak().small());
+                }
+            }
+        }
+    }
+
     fn side_panel(&mut self, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         ui.heading("Actions");
@@ -420,6 +490,7 @@ impl App {
                 self.start_job("gain", Op::Gain(g));
             }
         });
+        self.meter_widget(ui);
 
         ui.add_space(8.0);
         ui.label("Mute");
@@ -613,6 +684,125 @@ impl App {
         }
     }
 
+    /// Recomputes the loudness meter only when the selection or the files changed.
+    fn refresh_meter(&mut self) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.gen.hash(&mut h);
+        let mut keys: Vec<usize> = self.selected.iter().copied().collect();
+        keys.sort_unstable();
+        keys.hash(&mut h);
+        let sig = h.finish();
+        if sig == self.meter_sig {
+            return;
+        }
+        self.meter_sig = sig;
+        self.meter = self.measure();
+    }
+
+    fn measure(&self) -> Option<Meter> {
+        let dir = self.tf_dir.as_ref()?;
+        if self.selected.is_empty() {
+            return None;
+        }
+        let mut keys: Vec<usize> = self.selected.iter().copied().collect();
+        keys.sort_unstable();
+
+        if keys.len() == 1 {
+            let e = &self.entries[keys[0]];
+            if e.path.to_ascii_lowercase().ends_with(".mp3") {
+                return Some(Meter {
+                    rms: None,
+                    peak: None,
+                    orig: None,
+                    count: 1,
+                    silent: false,
+                    note: Some("mp3 — level meter unavailable".into()),
+                });
+            }
+            let cur = vpk::read_entry(dir, e).ok()?;
+            let Some((peak, rms)) = wav::levels(&cur) else {
+                return Some(Meter {
+                    rms: None,
+                    peak: None,
+                    orig: None,
+                    count: 1,
+                    silent: false,
+                    note: Some("level meter unavailable for this format".into()),
+                });
+            };
+            let orig = self
+                .backup
+                .get(&e.key())
+                .and_then(|b| wav::levels(b))
+                .map(|(_, r)| r);
+            let silent = rms.is_infinite() && rms.is_sign_negative();
+            return Some(Meter {
+                rms: Some(rms),
+                peak: Some(peak),
+                orig,
+                count: 1,
+                silent,
+                note: None,
+            });
+        }
+
+        // multi-select: energy average over up to 64 wavs
+        let mut sum_power = 0.0f64;
+        let mut measured = 0usize;
+        let mut peak_max = f32::NEG_INFINITY;
+        let mut skipped = 0usize;
+        for idx in keys.iter().take(64) {
+            let e = &self.entries[*idx];
+            if e.path.to_ascii_lowercase().ends_with(".mp3") {
+                skipped += 1;
+                continue;
+            }
+            let Ok(cur) = vpk::read_entry(dir, e) else {
+                skipped += 1;
+                continue;
+            };
+            let Some((pk, rms)) = wav::levels(&cur) else {
+                skipped += 1;
+                continue;
+            };
+            if rms.is_finite() {
+                sum_power += 10f64.powf(rms as f64 / 10.0);
+            }
+            if pk > peak_max {
+                peak_max = pk;
+            }
+            measured += 1;
+        }
+        if measured == 0 {
+            return Some(Meter {
+                rms: None,
+                peak: None,
+                orig: None,
+                count: keys.len(),
+                silent: false,
+                note: Some(format!("{} selected — no wav level data", keys.len())),
+            });
+        }
+        let avg = if sum_power > 0.0 {
+            (10.0 * (sum_power / measured as f64).log10()) as f32
+        } else {
+            f32::NEG_INFINITY
+        };
+        Some(Meter {
+            rms: Some(avg),
+            peak: Some(peak_max),
+            orig: None,
+            count: keys.len(),
+            silent: avg.is_infinite(),
+            note: if skipped > 0 {
+                Some(format!("{} skipped (mp3)", skipped))
+            } else {
+                None
+            },
+        })
+    }
+
     fn table(&mut self, ui: &mut egui::Ui) {
         // Windows reports wheel movement as a horizontal delta while shift is held,
         // which leaves the list frozen. Treat that as vertical so shift+scroll works.
@@ -779,6 +969,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.shift_down = shift_held();
         self.process_job(ctx);
+        self.refresh_meter();
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.add_space(4.0);
             self.top_bar(ui);

@@ -216,6 +216,104 @@ pub fn duration(d: &[u8]) -> Option<f32> {
     Some(w.data_len as f32 / (w.rate as f32 * frame_bytes))
 }
 
+
+/// Peak and RMS loudness in dBFS (0 = full scale, silence = -inf).
+pub fn levels(d: &[u8]) -> Option<(f32, f32)> {
+    let w = info(d)?;
+    if w.fmt != 1 || w.data_len == 0 {
+        return None;
+    }
+    let body = d.get(w.data_start..w.data_start + w.data_len)?;
+    let (mut peak, mut sum_sq, n): (f64, f64, usize) = match w.bits {
+        16 => {
+            let n = body.len() / 2;
+            let mut peak = 0.0f64;
+            let mut ss = 0.0f64;
+            for i in 0..n {
+                let s = i16::from_le_bytes([body[i * 2], body[i * 2 + 1]]) as f64 / 32768.0;
+                let a = s.abs();
+                if a > peak {
+                    peak = a;
+                }
+                ss += s * s;
+            }
+            (peak, ss, n)
+        }
+        8 => {
+            let n = body.len();
+            let mut peak = 0.0f64;
+            let mut ss = 0.0f64;
+            for &b in body {
+                let s = (b as f64 - 128.0) / 128.0;
+                let a = s.abs();
+                if a > peak {
+                    peak = a;
+                }
+                ss += s * s;
+            }
+            (peak, ss, n)
+        }
+        _ => return None,
+    };
+    if n == 0 {
+        return None;
+    }
+    let to_db = |x: f64| if x <= 0.0 { f32::NEG_INFINITY } else { (20.0 * x.log10()) as f32 };
+    Some((to_db(peak), to_db((sum_sq / n as f64).sqrt())))
+}
+
+#[cfg(test)]
+mod level_tests {
+    use super::*;
+
+    fn wav(bits: u16, samples: &[i16]) -> Vec<u8> {
+        let data: Vec<u8> = match bits {
+            16 => samples.iter().flat_map(|s| s.to_le_bytes()).collect(),
+            _ => samples.iter().map(|s| (*s >> 8) as u8 ^ 0x80).collect(),
+        };
+        let mut v = Vec::new();
+        v.extend_from_slice(b"RIFF");
+        v.extend_from_slice(&((36 + data.len()) as u32).to_le_bytes());
+        v.extend_from_slice(b"WAVEfmt ");
+        v.extend_from_slice(&16u32.to_le_bytes());
+        v.extend_from_slice(&1u16.to_le_bytes());
+        v.extend_from_slice(&1u16.to_le_bytes());
+        v.extend_from_slice(&44100u32.to_le_bytes());
+        v.extend_from_slice(&(44100u32 * 2).to_le_bytes());
+        v.extend_from_slice(&2u16.to_le_bytes());
+        v.extend_from_slice(&bits.to_le_bytes());
+        v.extend_from_slice(b"data");
+        v.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        v.extend_from_slice(&data);
+        v
+    }
+
+    #[test]
+    fn silence_is_negative_infinity() {
+        let w = wav(16, &vec![0i16; 1000]);
+        let (peak, rms) = levels(&w).unwrap();
+        assert!(peak.is_infinite() && peak < 0.0);
+        assert!(rms.is_infinite() && rms < 0.0);
+    }
+
+    #[test]
+    fn full_scale_square_wave_reads_zero_dbfs() {
+        let mut s = vec![-32768i16; 2000];
+        for i in (0..2000).step_by(2) { s[i] = 32767; }
+        let (peak, rms) = levels(&wav(16, &s)).unwrap();
+        assert!((peak - 0.0).abs() < 0.2, "peak {}", peak);
+        assert!((rms - 0.0).abs() < 0.3, "rms {}", rms);
+    }
+
+    #[test]
+    fn half_amplitude_is_minus_six_db() {
+        let s: Vec<i16> = (0..2000).map(|i| if i % 2 == 0 { 16384 } else { -16384 }).collect();
+        let (peak, rms) = levels(&wav(16, &s)).unwrap();
+        assert!((peak - (-6.02)).abs() < 0.1, "peak {}", peak);
+        assert!((rms - (-6.02)).abs() < 0.1, "rms {}", rms);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

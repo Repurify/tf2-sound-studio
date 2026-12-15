@@ -60,6 +60,9 @@ preloader and nothing to re-apply after every patch beyond the edit itself.
   of toggling that one row
 - Amplify 0.1x - 4.0x with live dB readout; samples are clamped, so the wave keeps
   its exact byte length
+- Loudness meter for the selection: RMS and peak in dBFS on a −60…0 scale, with the peak marked
+  as a tick; `muted` with an empty bar when the file is silent, and `was −x dBFS` when a file has
+  been edited. MP3 entries report that no meter is available instead of guessing.
 - Mute (zeroes the PCM payload, header preserved)
 - Replace with any `.wav`: the file is validated on pick (16-bit PCM only, format and
   duration shown), then resampled to the target rate, channel-converted and fitted to
