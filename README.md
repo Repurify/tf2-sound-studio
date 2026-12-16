@@ -72,6 +72,9 @@ preloader and nothing to re-apply after every patch beyond the edit itself.
   sounds reset by a game update (or Steam verify) stop showing as modified
 - Filters: All / Modified / Original, modified rows marked `M`
 - Refuses to write while `tf_win64.exe` is running (the VPKs are locked)
+- Built-in updater: checks GitHub for the latest release on startup and shows an
+  `Update & restart` button; it downloads the new exe, replaces the one in the same folder and
+  relaunches it
 - No console window, speaker icon embedded in the exe and the window
 
 ## Build

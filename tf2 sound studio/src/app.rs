@@ -1,4 +1,6 @@
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
+use std::sync::mpsc::{channel, Receiver};
 use std::path::{Path, PathBuf};
 
 use crate::store::{self, Key};
@@ -33,6 +35,22 @@ enum Op {
     Gain(f32),
     Mute,
     Replace(Vec<u8>),
+}
+
+#[derive(Clone)]
+enum UpdState {
+    Idle,
+    Available { version: String, url: String },
+    Downloading { version: String },
+    Ready,
+    UpToDate(String),
+    Failed(String),
+}
+
+enum UpdMsg {
+    Checked(Option<(String, String)>),
+    CheckFailed(String),
+    Downloaded(Result<Vec<u8>, String>),
 }
 
 struct Meter {
@@ -75,6 +93,8 @@ pub struct App {
     meter: Option<Meter>,
     meter_sig: u64,
     gen: u64,
+    upd: UpdState,
+    upd_rx: Option<Receiver<UpdMsg>>,
 }
 
 impl App {
@@ -103,13 +123,102 @@ impl App {
             meter: None,
             meter_sig: 0,
             gen: 0,
+            upd: UpdState::Idle,
+            upd_rx: None,
         };
         if let Some(dir) = detected {
             app.load(dir);
         } else {
             app.push("TF2 install not found - paste the tf folder path and press Load");
         }
+        if let Ok(cur) = std::env::current_exe() {
+            let _ = std::fs::remove_file(cur.with_extension("exe.old"));
+        }
+        let ctx = _cc.egui_ctx.clone();
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let msg = match check_latest() {
+                Ok(v) => UpdMsg::Checked(v),
+                Err(e) => UpdMsg::CheckFailed(e),
+            };
+            let _ = tx.send(msg);
+            ctx.request_repaint();
+        });
+        app.upd_rx = Some(rx);
         app
+    }
+
+    fn poll_updater(&mut self, ctx: &egui::Context) {
+        let mut msgs = Vec::new();
+        if let Some(rx) = &self.upd_rx {
+            while let Ok(m) = rx.try_recv() {
+                msgs.push(m);
+            }
+        }
+        for m in msgs {
+            match m {
+                UpdMsg::Checked(Some((version, url))) => {
+                    self.upd_rx = None;
+                    if is_newer(&version, env!("CARGO_PKG_VERSION")) {
+                        self.upd = UpdState::Available { version, url };
+                    } else {
+                        self.upd = UpdState::UpToDate(version);
+                    }
+                }
+                UpdMsg::Checked(None) => self.upd_rx = None,
+                UpdMsg::CheckFailed(_) => self.upd_rx = None,
+                UpdMsg::Downloaded(Ok(bytes)) => {
+                    self.upd_rx = None;
+                    match self.install_bytes(bytes) {
+                        Ok(()) => self.upd = UpdState::Ready,
+                        Err(e) => self.upd = UpdState::Failed(e),
+                    }
+                }
+                UpdMsg::Downloaded(Err(e)) => {
+                    self.upd_rx = None;
+                    self.upd = UpdState::Failed(format!("download failed: {}", e));
+                }
+            }
+        }
+        let _ = ctx;
+    }
+
+    /// Replaces the running exe in place: the old one is renamed aside, the new bytes are
+    /// written to the same path, then the new build is launched and this process exits.
+    fn install_bytes(&mut self, bytes: Vec<u8>) -> Result<(), String> {
+        if bytes.len() < 512 * 1024 || bytes.get(0..2) != Some(b"MZ") {
+            return Err("download is not a valid executable".into());
+        }
+        let cur = std::env::current_exe().map_err(|e| e.to_string())?;
+        let old = cur.with_extension("exe.old");
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(&cur, &old).map_err(|e| format!("cannot replace running exe: {}", e))?;
+        if let Err(e) = std::fs::write(&cur, &bytes) {
+            let _ = std::fs::rename(&old, &cur);
+            return Err(format!("write failed: {}", e));
+        }
+        let _ = std::process::Command::new(&cur).spawn();
+        std::process::exit(0);
+    }
+
+    fn start_download(&mut self, version: String, url: String, ctx: egui::Context) {
+        let (tx, rx) = channel();
+        self.upd_rx = Some(rx);
+        self.upd = UpdState::Downloading { version };
+        std::thread::spawn(move || {
+            let res = (|| -> Result<Vec<u8>, String> {
+                let resp = ureq::get(&url)
+                    .set("User-Agent", "tf2-sound-studio")
+                    .timeout(std::time::Duration::from_secs(30))
+                    .call()
+                    .map_err(|e| e.to_string())?;
+                let mut v = Vec::new();
+                resp.into_reader().read_to_end(&mut v).map_err(|e| e.to_string())?;
+                Ok(v)
+            })();
+            let _ = tx.send(UpdMsg::Downloaded(res));
+            ctx.request_repaint();
+        });
     }
 
     fn push(&mut self, msg: impl Into<String>) {
@@ -637,6 +746,54 @@ impl App {
                     ui.label(egui::RichText::new(line).monospace().small());
                 }
             });
+
+        let upd = self.upd.clone();
+        let mut action: Option<(String, String)> = None;
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+            match &upd {
+                UpdState::Available { version, url } => {
+                    ui.add_space(4.0);
+                    if ui.button("Update & restart").clicked() {
+                        action = Some((version.clone(), url.clone()));
+                    }
+                    ui.label(
+                        egui::RichText::new(format!("Update {} available", version))
+                            .color(egui::Color32::from_rgb(200, 171, 110)),
+                    );
+                }
+                UpdState::Downloading { version } => {
+                    ui.label(
+                        egui::RichText::new(format!("Downloading {}...", version))
+                            .color(egui::Color32::from_rgb(150, 160, 180)),
+                    );
+                }
+                UpdState::Failed(e) => {
+                    ui.label(
+                        egui::RichText::new(e.clone())
+                            .color(egui::Color32::from_rgb(220, 120, 120))
+                            .small(),
+                    );
+                }
+                UpdState::UpToDate(v) => {
+                    ui.label(
+                        egui::RichText::new(format!("up to date ({})", v))
+                            .weak()
+                            .small(),
+                    );
+                }
+                _ => {}
+            }
+            ui.separator();
+            ui.label(
+                egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    .weak()
+                    .small(),
+            );
+        });
+        if let Some((version, url)) = action {
+            let ctx = ui.ctx().clone();
+            self.start_download(version, url, ctx);
+        }
     }
 
     /// TF2 caches wave lookups in `*.sound.cache` / `sound.cache`. A cache older
@@ -1002,6 +1159,7 @@ impl eframe::App for App {
         self.shift_down = shift_held();
         self.process_job(ctx);
         self.refresh_meter();
+        self.poll_updater(ctx);
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.add_space(4.0);
             self.top_bar(ui);
@@ -1078,5 +1236,82 @@ mod app_tests {
         assert!(is_cache_name("TF2_SOUND_MISC.VPK.SOUND.CACHE"));
         assert!(!is_cache_name("modelsounds.cache"));
         assert!(!is_cache_name("soundcache.txt"));
+    }
+}
+
+fn parse_ver(s: &str) -> Vec<u32> {
+    s.trim_start_matches('v')
+        .split('.')
+        .map(|p| {
+            p.chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect::<String>()
+                .parse()
+                .unwrap_or(0)
+        })
+        .collect()
+}
+
+fn is_newer(latest: &str, current: &str) -> bool {
+    let a = parse_ver(latest);
+    let b = parse_ver(current);
+    for i in 0..a.len().max(b.len()) {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+/// Latest GitHub release: (version without the leading v, direct .exe download url).
+fn check_latest() -> Result<Option<(String, String)>, String> {
+    let resp = ureq::get("https://api.github.com/repos/Repurify/tf2-sound-studio/releases/latest")
+        .set("User-Agent", "tf2-sound-studio")
+        .set("Accept", "application/vnd.github+json")
+        .timeout(std::time::Duration::from_secs(8))
+        .call()
+        .map_err(|e| e.to_string())?;
+    let body = resp.into_string().map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    let tag = v
+        .get("tag_name")
+        .and_then(|t| t.as_str())
+        .unwrap_or("")
+        .trim_start_matches('v')
+        .to_string();
+    if tag.is_empty() {
+        return Ok(None);
+    }
+    let url = v
+        .get("assets")
+        .and_then(|a| a.as_array())
+        .and_then(|arr| {
+            arr.iter()
+                .find(|x| {
+                    x.get("name")
+                        .and_then(|n| n.as_str())
+                        .map_or(false, |n| n.ends_with(".exe"))
+                })
+                .and_then(|x| x.get("browser_download_url"))
+                .and_then(|u| u.as_str())
+        })
+        .map(|s| s.to_string());
+    Ok(url.map(|u| (tag, u)))
+}
+
+#[cfg(test)]
+mod updater_tests {
+    use super::is_newer;
+
+    #[test]
+    fn version_compare() {
+        assert!(is_newer("1.1.0", "1.0.9"));
+        assert!(is_newer("v1.2.0", "1.1.9"));
+        assert!(is_newer("2.0", "1.9.9"));
+        assert!(!is_newer("1.1.0", "1.1.0"));
+        assert!(!is_newer("1.0.9", "1.1.0"));
+        assert!(!is_newer("1.1.0", "1.1.0-beta"));
     }
 }
