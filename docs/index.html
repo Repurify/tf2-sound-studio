@@ -117,9 +117,21 @@
   details p{color:var(--muted); margin:10px 0 0}
   .note{border-left:3px solid var(--warn); padding-left:14px; color:var(--muted); margin:18px 0}
   .gallery{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:8px}
-  .gallery figure{margin:0}
-  .gallery img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px}
-  .gallery figcaption{color:var(--muted); font-size:.88rem; margin-top:8px}
+  .gallery figure{margin:0; position:relative; z-index:1}
+  .gallery img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px;
+               transform-origin:center center; backface-visibility:hidden; will-change:transform;
+               transition:transform .34s cubic-bezier(.16,.84,.34,1), box-shadow .34s ease, border-color .34s ease}
+  .gallery figure:hover{z-index:20}
+  .gallery figure:hover img{transform:scale(1.85);
+                            box-shadow:0 26px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(121,167,255,.4);
+                            border-color:rgba(121,167,255,.5)}
+  .gallery figcaption{color:var(--muted); font-size:.88rem; margin-top:8px; transition:color .34s ease}
+  .gallery figure:hover figcaption{color:var(--fg)}
+  @media (hover:none){ .gallery figure:hover img{transform:none} }
+  @media (prefers-reduced-motion:reduce){
+    .gallery img,.gallery figcaption{transition:none}
+    .gallery figure:hover img{transform:none; box-shadow:none}
+  }
   footer{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem}
   @media (max-width:560px){header h1{font-size:1.9rem} .wrap{padding-top:36px}}
 </style>
