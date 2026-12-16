@@ -138,6 +138,14 @@ impl App {
                 self.push(format!("recovered {} original waves from python backups", n));
             }
         }
+        let pruned = self.prune_reset_backups(&dir);
+        if pruned > 0 {
+            let _ = store::save(&dir, &self.backup);
+            self.push(format!(
+                "{} stored originals dropped: game files were reset",
+                pruned
+            ));
+        }
         self.tf_dir = Some(dir.clone());
         self.writable = vpk::can_write(&dir, vpk::PACK_MISC);
         self.push(format!(
@@ -146,6 +154,30 @@ impl App {
             self.backup.len()
         ));
         self.refilter();
+    }
+
+    /// A game update (or Steam verify) restores the VPKs while the backup file still
+    /// lists the old edits. Drop any stored original whose live bytes now match it,
+    /// and any key that no longer exists, so "Modified" only shows real edits.
+    fn prune_reset_backups(&mut self, dir: &Path) -> usize {
+        let live: HashMap<Key, &Entry> = self.entries.iter().map(|e| (e.key(), e)).collect();
+        let keys: Vec<Key> = self.backup.keys().cloned().collect();
+        let mut pruned = 0usize;
+        for k in keys {
+            let Some(e) = live.get(&k) else {
+                self.backup.remove(&k);
+                pruned += 1;
+                continue;
+            };
+            let Some(orig) = self.backup.get(&k) else { continue };
+            if let Ok(cur) = vpk::read_entry(dir, e) {
+                if cur == *orig {
+                    self.backup.remove(&k);
+                    pruned += 1;
+                }
+            }
+        }
+        pruned
     }
 
     fn refilter(&mut self) {

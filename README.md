@@ -68,6 +68,8 @@ preloader and nothing to re-apply after every patch beyond the edit itself.
   duration shown), then resampled to the target rate, channel-converted and fitted to
   the original slot
 - Restore selected / restore all from a backup that lives next to the game
+- On load, backup entries whose live VPK bytes now match the stored original are dropped, so
+  sounds reset by a game update (or Steam verify) stop showing as modified
 - Filters: All / Modified / Original, modified rows marked `M`
 - Refuses to write while `tf_win64.exe` is running (the VPKs are locked)
 - No console window, speaker icon embedded in the exe and the window
