@@ -119,18 +119,29 @@
   .gallery{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:8px}
   .gallery figure{margin:0; position:relative; z-index:1}
   .gallery img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px;
-               transform-origin:center center; backface-visibility:hidden; will-change:transform;
-               transition:transform .34s cubic-bezier(.16,.84,.34,1), box-shadow .34s ease, border-color .34s ease}
+               transition:transform .28s cubic-bezier(.16,.84,.34,1), opacity .28s ease,
+                          border-color .28s ease, box-shadow .28s ease}
   .gallery figure:hover{z-index:20}
-  .gallery figure:hover img{transform:scale(1.85);
-                            box-shadow:0 26px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(121,167,255,.4);
-                            border-color:rgba(121,167,255,.5)}
-  .gallery figcaption{color:var(--muted); font-size:.88rem; margin-top:8px; transition:color .34s ease}
+  .gallery figure:hover img{transform:scale(1.04); border-color:rgba(121,167,255,.55);
+                            box-shadow:0 14px 40px rgba(0,0,0,.55)}
+  .gallery:hover figure:not(:hover) img{opacity:.5}
+  .gallery figcaption{color:var(--muted); font-size:.88rem; margin-top:8px; transition:color .28s ease}
   .gallery figure:hover figcaption{color:var(--fg)}
-  @media (hover:none){ .gallery figure:hover img{transform:none} }
+
+  /* centred hover preview */
+  #preview{position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+           background:rgba(6,8,12,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+           opacity:0; pointer-events:none; transition:opacity .22s ease}
+  #preview img{max-width:92vw; max-height:88vh; width:auto; height:auto; display:block;
+               border:1px solid rgba(121,167,255,.5); border-radius:12px;
+               box-shadow:0 30px 90px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.5);
+               transform:scale(.9); transition:transform .3s cubic-bezier(.16,.84,.34,1)}
+  #preview.on{opacity:1}
+  #preview.on img{transform:scale(1)}
+  @media (hover:none){ #preview{display:none} .gallery figure:hover img{transform:none} }
   @media (prefers-reduced-motion:reduce){
-    .gallery img,.gallery figcaption{transition:none}
-    .gallery figure:hover img{transform:none; box-shadow:none}
+    .gallery img,.gallery figcaption,#preview,#preview img{transition:none}
+    #preview img{transform:none}
   }
   footer{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem}
   @media (max-width:560px){header h1{font-size:1.9rem} .wrap{padding-top:36px}}
@@ -242,5 +253,38 @@
   <p><a href="mute-cart-sound.html">Mute the cart sound</a> · <a href="sv-pure-bypass.html">sv_pure bypass explained</a> · <a href="https://github.com/Repurify/tf2-sound-studio">GitHub repository</a> · <a href="https://github.com/Repurify/tf2-sound-studio/releases">Releases</a> · <a href="https://github.com/Repurify/tf2-sound-studio/blob/main/README.md">Documentation</a></p>
 </footer>
 </div>
+
+<div id="preview" aria-hidden="true"><img alt=""></div>
+<script>
+(function () {
+  var box = document.getElementById('preview');
+  var pic = box.querySelector('img');
+  var thumbs = document.querySelectorAll('.gallery figure img');
+  if (!thumbs.length) return;
+  var hideTimer = null;
+  thumbs.forEach(function (t) {
+    var fig = t.closest('figure');
+    fig.addEventListener('mouseenter', function () {
+      clearTimeout(hideTimer);
+      pic.src = t.currentSrc || t.src;
+      pic.alt = t.alt || '';
+      box.classList.add('on');
+      box.setAttribute('aria-hidden', 'false');
+    });
+    fig.addEventListener('mouseleave', function () {
+      hideTimer = setTimeout(function () {
+        box.classList.remove('on');
+        box.setAttribute('aria-hidden', 'true');
+      }, 60);
+    });
+  });
+  window.addEventListener('scroll', function () {
+    if (box.classList.contains('on')) {
+      box.classList.remove('on');
+      box.setAttribute('aria-hidden', 'true');
+    }
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
