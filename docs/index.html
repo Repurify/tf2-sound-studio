@@ -116,6 +116,10 @@
   summary::marker{color:var(--accent-dim)}
   details p{color:var(--muted); margin:10px 0 0}
   .note{border-left:3px solid var(--warn); padding-left:14px; color:var(--muted); margin:18px 0}
+  .gallery{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:8px}
+  .gallery figure{margin:0}
+  .gallery img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px}
+  .gallery figcaption{color:var(--muted); font-size:.88rem; margin-top:8px}
   footer{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem}
   @media (max-width:560px){header h1{font-size:1.9rem} .wrap{padding-top:36px}}
 </style>
@@ -161,6 +165,35 @@
 </div>
 
 <div class="note">Only you hear the change. Nothing is uploaded, no server packets differ, and other players see and hear exactly the same game.</div>
+
+<h2>Screenshots</h2>
+<p class="meta">Every shot is the real app on a 15,968-sound install. The meter reads the file that is selected.</p>
+<div class="gallery">
+  <figure>
+    <img src="shots/01-muted-readout.png" width="1456" height="925" loading="lazy" alt="A silenced cart sound selected, meter bar empty and labelled muted">
+    <figcaption><strong>Muted readout.</strong> A silenced file shows <code>muted</code> with an empty bar instead of a number.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/02-multi-selection.png" width="1456" height="925" loading="lazy" alt="Eight vaccinator sounds selected, meter showing average RMS minus 10.7 dBFS">
+    <figcaption><strong>Multi-selection.</strong> Eight files selected: energy-averaged RMS and the count of measured sounds.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/03-mp3-notice.png" width="1456" height="925" loading="lazy" alt="An MP3 entry selected, meter says level meter unavailable">
+    <figcaption><strong>MP3 entries.</strong> No decoder, no fake numbers: the meter says so, while gain and silence still work.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/04-cart-files.png" width="1456" height="925" loading="lazy" alt="All seven cart_rolling files selected, all marked modified, meter muted">
+    <figcaption><strong>The cart set.</strong> All seven rolling files selected and silenced together — loop, start, stop and grind variants.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/05-modified-filter.png" width="1456" height="925" loading="lazy" alt="Modified filter active, nine rows shown, only edited sounds listed">
+    <figcaption><strong>Modified filter.</strong> Only files whose bytes still differ: 9 of 15,968, including the cart warnings.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/06-update-banner.png" width="1456" height="925" loading="lazy" alt="Bottom of the Actions panel showing Update 1.1.0 available and an Update and restart button">
+    <figcaption><strong>Update banner.</strong> A newer release is offered at the bottom of the panel and installed in one click, in place.</figcaption>
+  </figure>
+</div>
 
 <h2>Questions</h2>
 <details open>
